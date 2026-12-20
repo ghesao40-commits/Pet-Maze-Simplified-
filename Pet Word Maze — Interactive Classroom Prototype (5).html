@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pet Word Maze — Classroom ESL Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            body: ['Nunito', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Nunito', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Tactile 3D button press */
+    .btn-tactile {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+    .btn-tactile:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    /* Animations */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92); }
+      70% { transform: scale(1.03); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shake 0.36s ease-in-out;
+    }
+
+    @keyframes activeWordPop {
+      0% { transform: scale(0.9); }
+      60% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    .karaoke-active {
+      animation: activeWordPop 0.25s ease-out forwards;
+    }
+
+    /* Realistic iPad bezel for preview */
+    .ipad-bezel {
+      background: #0f172a;
+      border-radius: 2.25rem;
+      padding: 12px;
+      box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.28), inset 0 0 0 2px #334155;
+    }
+    .ipad-screen {
+      background: #f8fafc;
+      border-radius: 1.6rem;
+      overflow: hidden;
+      min-height: 580px;
+      display: flex;
+      flex-direction: column;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP PREVIEW SWITCHER BAR (Auto-hidden when a student joins via ?room=CODE) -->
+  <header id="top-preview-bar" class="bg-slate-900 text-white px-4 py-3 shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-2xl">🐾</span>
+        <div>
+          <h1 class="font-display font-bold text-lg leading-tight tracking-wide">Pet Word Maze</h1>
+          <p class="text-[11px] font-bold text-slate-400 leading-none">Smartboard + Student iPad Live Prototype</p>
+        </div>
+      </div>
+
+      <!-- View Mode Switcher -->
+      <div class="flex items-center bg-slate-800 p-1 rounded-2xl border border-slate-700">
+        <button id="btn-view-split" onclick="setViewMode('split')"
+          class="btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all bg-indigo-500 text-white shadow">
+          ✨ Split View
+        </button>
+        <button id="btn-view-smartboard" onclick="setViewMode('smartboard')"
+          class="btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all text-slate-300 hover:text-white">
+          📺 Smartboard
+        </button>
+        <button id="btn-view-ipad" onclick="setViewMode('ipad')"
+          class="btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all text-slate-300 hover:text-white">
+          📱 Student iPad
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main id="main-stage" class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- ==========================================
+         LEFT PANEL: TEACHER SMARTBOARD
+    =========================================== -->
+    <section id="panel-smartboard" class="lg:col-span-7 bg-white rounded-3xl shadow-xl border-2 border-slate-200 overflow-hidden flex flex-col">
+      <!-- Smartboard Header -->
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">📺</span>
+          <span id="sb-round-badge" class="font-display font-bold text-lg">🌟 Demo Question</span>
+          <span id="sb-pair-pill" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-200">
+            🌟 DEMO
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <!-- Live Sync Status Pill -->
+          <div id="sb-sync-status" class="bg-slate-800 border border-slate-700 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 text-slate-300">
+            <span id="sb-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="sb-sync-label">Local Preview</span>
+          </div>
+
+          <!-- Class Join QR Trigger -->
+          <button onclick="openQRModal()"
+            class="btn-tactile bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+            <span>📱</span>
+            <span>Code: <span id="sb-room-code" class="text-amber-300 tracking-wider">DOG4</span></span>
+          </button>
+
+          <!-- Eyes Up Lock Toggle -->
+          <button id="btn-eyes-up" onclick="toggleEyesUpLock()"
+            class="btn-tactile bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-slate-200">
+            <span>👀</span>
+            <span id="btn-eyes-up-label">Eyes Up</span>
+          </button>
+
+          <!-- Live Finished Counter -->
+          <div id="sb-finished-pill" class="bg-slate-800 border border-slate-700 text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors">
+            <span id="sb-finished-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="sb-finished-count">0 / 1 Finished</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smartboard Body -->
+      <div class="p-5 sm:p-6 flex flex-col gap-5">
+
+        <!-- Visual Prompt Card (Reading First, No Spoilers) -->
+        <div id="sb-prompt-card" class="rounded-3xl p-5 sm:p-6 border-2 transition-colors flex flex-col items-center text-center gap-3">
+          <!-- Question Recap Pill (Shown only on Answer rounds) -->
+          <div id="sb-q-recap" class="hidden items-center gap-2 bg-white/90 px-4 py-1.5 rounded-full border border-slate-200 shadow-sm text-sm font-extrabold text-slate-700">
+            <span>🗣️</span>
+            <span id="sb-q-recap-text">Demo Q: "Do you have a hamster?"</span>
+          </div>
+
+          <!-- Big Pet + Color-Coded Cue -->
+          <div id="sb-prompt-visual" class="flex items-center justify-center gap-4 sm:gap-6">
+            <!-- Populated by JS -->
+          </div>
+
+          <p id="sb-prompt-subtitle" class="text-sm sm:text-base font-extrabold tracking-wide opacity-90">
+            Find the path from 🚪 START to 🏁 EXIT!
+          </p>
+        </div>
+
+        <!-- CHECK ANSWER INTERACTIVE MAZE AREA (Hidden until Teacher clicks Check Answer) -->
+        <div id="sb-check-area" class="hidden flex-col gap-4 bg-slate-50 rounded-3xl p-4 sm:p-5 border-2 border-slate-200 animate-pop">
+          <!-- Check Answer Header & Teacher Helpers -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
+              <span>✅</span> Check Answer — Tap the Path Together!
+            </span>
+            <div class="flex items-center gap-2">
+              <button onclick="resetSmartboardCheck()"
+                class="btn-tactile bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold px-3 py-1.5 rounded-xl">
+                🔄 Reset
+              </button>
+              <button onclick="revealSmartboardAll()"
+                class="btn-tactile bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold px-3 py-1.5 rounded-xl">
+                👀 Reveal All
+              </button>
+            </div>
+          </div>
+
+          <!-- Sentence Progress Strip (Builds only as Teacher taps words) -->
+          <div id="sb-check-sentence" class="flex flex-wrap items-center justify-center gap-2 min-h-[3.5rem] bg-white rounded-2xl p-3 border border-slate-200 shadow-inner">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Interactive Smartboard Maze Grid (No Spoilers) -->
+          <div id="sb-maze-grid" class="grid grid-cols-4 gap-2 sm:gap-2.5 max-w-md mx-auto w-full">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Teacher Action Controls -->
+        <div class="flex flex-col gap-3 pt-1">
+          <!-- Validation Mode & Reshuffle Row -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500 px-1.5">Check Mode:</span>
+              <button id="btn-mode-exit" onclick="setValidationMode('exit')"
+                class="btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all bg-indigo-600 text-white shadow-sm">
+                🔒 Check at Exit
+              </button>
+              <button id="btn-mode-instant" onclick="setValidationMode('instant')"
+                class="btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
+                ⚡ Instant Check
+              </button>
+            </div>
+            <button onclick="reshuffleMaze()"
+              class="btn-tactile bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
+              <span>🎲</span>
+              <span>New Maze</span>
+            </button>
+          </div>
+
+          <!-- Primary Check Answer + Audio Row -->
+          <div id="sb-audio-row" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button id="btn-check-answer" onclick="toggleSmartboardCheck()"
+              class="btn-tactile bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-base py-3.5 px-4 rounded-2xl border-b-4 border-indigo-800 shadow-md flex items-center justify-center gap-2">
+              <span>✅</span>
+              <span id="btn-check-label">Check Answer</span>
+            </button>
+
+            <button onclick="speakCurrentSentence(0.95)"
+              class="btn-tactile bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-base py-3.5 px-4 rounded-2xl border-b-4 border-emerald-700 shadow-md flex items-center justify-center gap-2">
+              <span>🔊</span>
+              <span>Play Audio</span>
+            </button>
+
+            <button onclick="speakCurrentSentence(0.68)"
+              class="btn-tactile bg-sky-500 hover:bg-sky-400 text-white font-display font-bold text-base py-3.5 px-4 rounded-2xl border-b-4 border-sky-700 shadow-md flex items-center justify-center gap-2">
+              <span>🐢</span>
+              <span>Slow</span>
+            </button>
+
+            <!-- Shown only on Answer rounds -->
+            <button id="btn-play-qa" onclick="speakQAPair()"
+              class="hidden btn-tactile bg-violet-600 hover:bg-violet-500 text-white font-display font-bold text-base py-3.5 px-4 rounded-2xl border-b-4 border-violet-800 shadow-md items-center justify-center gap-2">
+              <span>💬</span>
+              <span>Play Q&amp;A</span>
+            </button>
+          </div>
+
+          <!-- Round Navigation Row -->
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <button id="btn-prev-round" onclick="prevRound()"
+              class="btn-tactile bg-slate-200 hover:bg-slate-300 disabled:opacity-40 text-slate-800 font-display font-bold text-sm sm:text-base py-3 px-4 rounded-2xl border-b-4 border-slate-300 flex items-center gap-1.5">
+              <span>⬅️</span>
+              <span>Prev</span>
+            </button>
+
+            <!-- Grouped Q/A Pair Progress Dots -->
+            <div id="sb-progress-dots" class="hidden sm:flex items-center gap-2 flex-wrap justify-center">
+              <!-- Populated by JS -->
+            </div>
+
+            <button id="btn-next-round" onclick="nextRound()"
+              class="btn-tactile bg-slate-900 hover:bg-slate-800 text-white font-display font-bold text-sm sm:text-base py-3 px-5 rounded-2xl border-b-4 border-slate-950 shadow flex items-center gap-2">
+              <span id="btn-next-label">Go to Demo Answer</span>
+              <span>➡️</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         RIGHT PANEL: SIMPLIFIED STUDENT IPAD
+    =========================================== -->
+    <section id="panel-ipad" class="lg:col-span-5 w-full max-w-md mx-auto">
+      <div class="ipad-bezel">
+        <div class="ipad-screen relative">
+          <!-- iPad Top Status Header -->
+          <div class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">📱</span>
+              <span id="ipad-round-badge" class="font-display font-bold text-slate-800 text-base">🌟 Demo Question</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="ipad-room-btn" onclick="openJoinModal()" title="Join a different class code"
+                class="btn-tactile text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center gap-1">
+                <span id="ipad-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="ipad-room-code">DOG4</span>
+              </button>
+              <span id="ipad-pair-pill" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                🌟 DEMO
+              </span>
+            </div>
+          </div>
+
+          <!-- iPad Compact Visual Prompt -->
+          <div class="p-4 pb-2">
+            <div id="ipad-prompt-card" class="rounded-2xl p-3 border-2 flex flex-col items-center gap-1.5 transition-colors">
+              <!-- Question Recap on Answer Rounds -->
+              <div id="ipad-q-recap" class="hidden items-center gap-1.5 bg-white/90 px-3 py-1 rounded-full border border-slate-200 text-xs font-extrabold text-slate-700">
+                <span>🗣️</span>
+                <span id="ipad-q-recap-text">Do you have a hamster?</span>
+              </div>
+
+              <div id="ipad-prompt-visual" class="flex items-center justify-center gap-3">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Gentle Nudge Banner (Shown when Check at Exit finds a wrong word) -->
+          <div id="ipad-nudge-banner" class="hidden mx-4 mb-2 bg-orange-100 border-2 border-orange-300 text-orange-900 rounded-xl px-3 py-2 text-xs font-extrabold text-center animate-pop">
+            <span id="ipad-nudge-text">Oops! Check the orange word and try again.</span>
+          </div>
+
+          <!-- PLAY VIEW: Maze Grid + Restart Button ONLY (No Hint Button) -->
+          <div id="ipad-play-view" class="flex-1 flex flex-col justify-between p-4 pt-2 gap-4">
+            <div id="ipad-maze-grid" class="grid grid-cols-4 gap-2 my-auto">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- Single Clean Restart Button -->
+            <button onclick="restartStudentMaze()"
+              class="btn-tactile w-full bg-slate-200 hover:bg-slate-300 text-slate-800 font-display font-bold text-base py-3 rounded-2xl border-b-4 border-slate-300 flex items-center justify-center gap-2">
+              <span>🔄</span>
+              <span>Restart</span>
+            </button>
+          </div>
+
+          <!-- WAITING VIEW: Active Speaking Mission (Replaces Silent Waiting) -->
+          <div id="ipad-waiting-view" class="hidden flex-1 flex-col items-center justify-center text-center p-5 gap-4 animate-pop">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 border-4 border-emerald-300 flex items-center justify-center text-3xl shadow-sm">
+              ✅
+            </div>
+            <div>
+              <h3 class="font-display font-bold text-xl text-emerald-700">Sent to Teacher!</h3>
+              <p class="text-xs font-bold text-slate-500 mt-0.5">While you wait, read your sentence 3 ways:</p>
+            </div>
+
+            <div id="ipad-waiting-sentence" class="w-full bg-white border-2 border-slate-200 rounded-2xl p-3.5 font-display font-bold text-xl text-slate-800 shadow-sm">
+              Do you have a hamster?
+            </div>
+
+            <!-- 3-Speed Speaking Mission Buttons -->
+            <div class="grid grid-cols-3 gap-2 w-full">
+              <button id="speed-btn-0" onclick="toggleSpeedBadge(0)"
+                class="btn-tactile bg-white border-2 border-slate-200 rounded-2xl p-2.5 flex flex-col items-center gap-1 transition-all">
+                <span class="text-2xl">🐢</span>
+                <span class="text-xs font-extrabold text-slate-700">Slow</span>
+              </button>
+              <button id="speed-btn-1" onclick="toggleSpeedBadge(1)"
+                class="btn-tactile bg-white border-2 border-slate-200 rounded-2xl p-2.5 flex flex-col items-center gap-1 transition-all">
+                <span class="text-2xl">🙂</span>
+                <span class="text-xs font-extrabold text-slate-700">Normal</span>
+              </button>
+              <button id="speed-btn-2" onclick="toggleSpeedBadge(2)"
+                class="btn-tactile bg-white border-2 border-slate-200 rounded-2xl p-2.5 flex flex-col items-center gap-1 transition-all">
+                <span class="text-2xl">⚡</span>
+                <span class="text-xs font-extrabold text-slate-700">Fast!</span>
+              </button>
+            </div>
+
+            <p class="text-xs font-bold text-slate-400">Waiting for the teacher to start the next round...</p>
+          </div>
+
+          <!-- EYES UP AUTO-LOCK OVERLAY (Triggered during Check Answer or Eyes Up Lock) -->
+          <div id="ipad-eyes-up-overlay" class="hidden absolute inset-0 bg-indigo-950/90 backdrop-blur-sm z-30 flex-col items-center justify-center text-center p-6 gap-4 text-white animate-pop">
+            <div class="w-20 h-20 rounded-full bg-white/15 border-4 border-indigo-300/60 flex items-center justify-center text-5xl shadow-lg">
+              👀
+            </div>
+            <h3 class="font-display font-bold text-2xl sm:text-3xl tracking-wide">Eyes on the Smartboard!</h3>
+            <p class="text-sm font-bold text-indigo-200 max-w-xs leading-relaxed">
+              Look up at the board and read the sentence together with your class!
+            </p>
+            <div class="mt-2 inline-flex items-center gap-2 bg-white/10 border border-white/20 px-4 py-2 rounded-full text-xs font-extrabold text-indigo-100">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Synced with Teacher</span>
+            </div>
+          </div>
+
+          <!-- READ ALOUD TO SEND GATE MODAL (Inside iPad Screen) -->
+          <div id="read-aloud-modal" class="hidden absolute inset-0 bg-slate-900/70 backdrop-blur-sm z-20 items-center justify-center p-4">
+            <div class="bg-white rounded-3xl p-5 w-full shadow-2xl border-4 border-indigo-200 flex flex-col items-center text-center gap-4 animate-pop">
+              <div class="text-4xl">🗣️✨</div>
+              <div>
+                <h3 class="font-display font-bold text-xl text-slate-900">Read aloud to your partner!</h3>
+                <p class="text-xs font-bold text-slate-500 mt-1">Say the whole sentence before you send it.</p>
+              </div>
+
+              <!-- Paired Q&A Recap inside Modal on Answer Rounds -->
+              <div id="modal-qa-recap" class="hidden w-full bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs font-extrabold text-blue-800">
+                <span class="opacity-70">Partner asks:</span> <span id="modal-qa-recap-text">"Do you have a hamster?"</span>
+              </div>
+
+              <!-- Large Clean Sentence for Reading -->
+              <div id="modal-sentence-text" class="w-full bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 font-display font-bold text-2xl text-indigo-950 leading-snug">
+                Do you have a hamster?
+              </div>
+
+              <button onclick="confirmStudentReadAloud()"
+                class="btn-tactile w-full bg-emerald-500 hover:bg-emerald-400 text-white font-display font-bold text-lg py-3.5 rounded-2xl border-b-4 border-emerald-700 shadow-lg flex items-center justify-center gap-2">
+                <span>🗣️</span>
+                <span>I read it! (Send)</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- QR JOIN MODAL -->
+  <div id="qr-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border-2 border-slate-200 flex flex-col items-center text-center gap-4 animate-pop">
+      <div class="w-full flex items-center justify-between">
+        <span class="font-display font-bold text-lg text-slate-800">📱 Student iPad Join</span>
+        <button onclick="closeQRModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <!-- Real Scannable QR Code Container -->
+      <div class="bg-white p-3.5 rounded-2xl border-2 border-slate-200 shadow-inner flex items-center justify-center min-w-[196px] min-h-[196px]">
+        <div id="qr-code-container"></div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div>
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Class Code</p>
+          <p id="qr-room-code-display" class="font-display font-bold text-3xl tracking-widest text-indigo-600">DOG4</p>
+        </div>
+        <button onclick="generateNewRoomCode()"
+          class="btn-tactile bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-extrabold px-3 py-2 rounded-xl">
+          🎲 New
+        </button>
+      </div>
+
+      <!-- Firebase Realtime Database Link (Paste right in the web app!) -->
+      <div class="w-full text-left flex flex-col gap-1.5 bg-amber-50/80 border border-amber-200 rounded-2xl p-3">
+        <label for="qr-firebase-url" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1">
+          <span>🔥</span>
+          <span>Firebase Realtime DB Link</span>
+        </label>
+        <div class="flex items-center gap-1.5">
+          <input id="qr-firebase-url" type="text"
+            placeholder="https://your-app-default-rtdb.firebaseio.com/"
+            class="flex-1 min-w-0 bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          <button onclick="saveAndConnectFirebaseUrl()"
+            class="btn-tactile bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-3 py-2 rounded-xl shrink-0 shadow-sm">
+            🔌 Connect
+          </button>
+        </div>
+        <p id="qr-fb-status" class="text-[11px] font-extrabold text-amber-700">
+          Paste your Firebase link &amp; click Connect. The QR code will auto-sync iPads!
+        </p>
+      </div>
+
+      <!-- Editable Hosted URL for GitHub Pages -->
+      <div class="w-full text-left flex flex-col gap-1.5">
+        <label for="qr-base-url" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+          Hosted Link (for QR Code)
+        </label>
+        <div class="flex items-center gap-1.5">
+          <input id="qr-base-url" type="text" oninput="refreshQRCode()"
+            placeholder="https://ghesao40-commits.github.io/pet-maze/"
+            class="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+          <button onclick="copyJoinLink()"
+            class="btn-tactile bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold px-3 py-2 rounded-xl shrink-0">
+            📋 Copy
+          </button>
+        </div>
+        <p id="qr-copy-toast" class="hidden text-[11px] font-extrabold text-emerald-600">✅ Join link copied to clipboard!</p>
+      </div>
+
+      <p class="text-xs font-bold text-slate-500">
+        Students scan with their iPad camera and drop straight into the live round—no setup menu needed!
+      </p>
+
+      <button onclick="closeQRModal()"
+        class="btn-tactile w-full bg-slate-900 hover:bg-slate-800 text-white font-display font-bold py-3 rounded-2xl">
+        Done
+      </button>
+    </div>
+  </div>
+
+  <!-- STUDENT MANUAL ROOM JOIN MODAL -->
+  <div id="join-room-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-2xl border-2 border-slate-200 flex flex-col items-center text-center gap-4 animate-pop">
+      <div class="w-full flex items-center justify-between">
+        <span class="font-display font-bold text-lg text-slate-800">🔑 Join Class</span>
+        <button onclick="closeJoinModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+      <p class="text-xs font-bold text-slate-500">Enter the 4-character code shown on your teacher's Smartboard:</p>
+      <input id="join-code-input" type="text" maxlength="6" placeholder="DOG4"
+        class="w-full text-center font-display font-bold text-2xl tracking-widest uppercase bg-slate-50 border-2 border-slate-300 rounded-2xl py-2.5 px-4 text-indigo-700 focus:outline-none focus:border-indigo-500" />
+      <button onclick="submitManualRoomJoin()"
+        class="btn-tactile w-full bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-base py-3 rounded-2xl border-b-4 border-indigo-800">
+        Connect to Class
+      </button>
+    </div>
+  </div>
+
+  <!-- GAME COMPLETE MODAL -->
+  <div id="finish-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border-4 border-amber-300 flex flex-col items-center text-center gap-4 animate-pop">
+      <div class="text-5xl">🎉🏆🐾</div>
+      <h2 class="font-display font-bold text-3xl text-slate-900">Maze Masters!</h2>
+      <p class="text-sm font-bold text-slate-600">
+        Your class completed all 6 Question &amp; Answer pairs!
+      </p>
+      <button onclick="restartWholeGame()"
+        class="btn-tactile w-full bg-indigo-600 hover:bg-indigo-500 text-white font-display font-bold text-lg py-3.5 rounded-2xl border-b-4 border-indigo-800 shadow-lg">
+        🔁 Play Again from Demo
+      </button>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       FIREBASE REALTIME DATABASE SYNC MODULE
+  =========================================== -->
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    // Optional hardcoded default URL (you can also paste it right inside the QR Code modal!)
+    const DEFAULT_FIREBASE_DATABASE_URL = "";
+
+    let currentApp = null;
+    let db = null;
+    let unsubRoom = null;
+    let unsubStudents = null;
+
+    // Unique per-tab device ID for live attendance & finished count
+    const deviceId = 'dev_' + Math.random().toString(36).slice(2, 9);
+
+    async function init(customUrl) {
+      try {
+        if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+        if (unsubStudents) { unsubStudents(); unsubStudents = null; }
+        if (currentApp) {
+          try { await deleteApp(currentApp); } catch (e) {}
+          currentApp = null;
+          db = null;
+        }
+
+        const rawUrl = customUrl !== undefined ? customUrl : DEFAULT_FIREBASE_DATABASE_URL;
+        const cleanUrl = (rawUrl || '').trim().replace(/\/+$/, '');
+        if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
+          return { connected: false, reason: 'no_url' };
+        }
+
+        currentApp = initializeApp({ databaseURL: cleanUrl }, 'pet-maze-' + Date.now());
+        db = getDatabase(currentApp);
+        return { connected: true, userId: deviceId, url: cleanUrl };
+      } catch (err) {
+        console.warn('Firebase Realtime Database unavailable, falling back to local mode:', err);
+        return { connected: false, reason: 'error' };
+      }
+    }
+
+    async function publishRoomState(roomCode, payload) {
+      if (!db || !roomCode) return;
+      try {
+        const roomRef = ref(db, `pet_maze_rooms/${roomCode}/state`);
+        await set(roomRef, {
+          ...payload,
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        console.warn('Failed to publish room state:', err);
+      }
+    }
+
+    function subscribeToRoom(roomCode, onUpdate) {
+      if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+      if (!db || !roomCode) return;
+      const roomRef = ref(db, `pet_maze_rooms/${roomCode}/state`);
+      unsubRoom = onValue(roomRef, (snapshot) => {
+        if (snapshot.exists()) {
+          onUpdate(snapshot.val());
+        }
+      }, (err) => {
+        console.warn('Room listener error:', err);
+      });
+    }
+
+    async function updateStudentStatus(roomCode, roundIndex, mazeSeed, finished) {
+      if (!db || !roomCode) return;
+      try {
+        const stuRef = ref(db, `pet_maze_rooms/${roomCode}/students/${deviceId}`);
+        await set(stuRef, {
+          roundIndex,
+          mazeSeed,
+          finished: !!finished,
+          lastSeen: Date.now()
+        });
+      } catch (err) {
+        console.warn('Failed to update student status:', err);
+      }
+    }
+
+    function subscribeToStudents(roomCode, onList) {
+      if (unsubStudents) { unsubStudents(); unsubStudents = null; }
+      if (!db || !roomCode) return;
+      const studentsRef = ref(db, `pet_maze_rooms/${roomCode}/students`);
+      unsubStudents = onValue(studentsRef, (snapshot) => {
+        const data = snapshot.val() || {};
+        const list = Object.entries(data).map(([id, val]) => ({ id, ...val }));
+        onList(list);
+      }, (err) => {
+        console.warn('Students listener error:', err);
+      });
+    }
+
+    window.FirebaseSync = {
+      init,
+      publishRoomState,
+      subscribeToRoom,
+      updateStudentStatus,
+      subscribeToStudents
+    };
+  </script>
+
+  <!-- ==========================================
+       MAIN GAME LOGIC & CLASSROOM PACING ENGINE
+  =========================================== -->
+  <script>
+    /**
+     * 1. PETS & COLOR-CODED VISUAL THEMES
+     */
+    const PETS = {
+      hamster: { emoji: '🐹', label: 'hamster' },
+      dog:     { emoji: '🐶', label: 'dog' },
+      cat:     { emoji: '🐱', label: 'cat' },
+      bird:    { emoji: '🐦', label: 'bird' },
+      rabbit:  { emoji: '🐰', label: 'rabbit' },
+      turtle:  { emoji: '🐢', label: 'turtle' },
+      fish:    { emoji: '🐟', label: 'fish' }
+    };
+
+    const THEMES = {
+      question: {
+        cardBg: 'bg-blue-50 border-blue-200 text-blue-950',
+        badgeBg: 'bg-blue-600 text-white',
+        tileDone: 'bg-blue-600 text-white border-blue-800',
+        subtitle: 'Ask the question from 🚪 START to 🏁 EXIT!'
+      },
+      yes: {
+        cardBg: 'bg-emerald-50 border-emerald-200 text-emerald-950',
+        badgeBg: 'bg-emerald-600 text-white',
+        tileDone: 'bg-emerald-600 text-white border-emerald-800',
+        subtitle: 'Answer YES from 🚪 START to 🏁 EXIT!'
+      },
+      no: {
+        cardBg: 'bg-orange-50 border-orange-200 text-orange-950',
+        badgeBg: 'bg-orange-500 text-white',
+        tileDone: 'bg-orange-500 text-white border-orange-700',
+        subtitle: 'Answer NO + your pet from 🚪 START to 🏁 EXIT!'
+      }
+    };
+
+    /**
+     * 2. PAIRED DIALOGUE ROUNDS: DEMO Q -> DEMO A, then Q1 -> A1 ... Q6 -> A6
+     */
+    const ROUNDS = [
+      // Demo Pair (Teacher & Class Warm-Up)
+      {
+        pair: 0, isDemo: true, role: 'question', type: 'question', pet: 'hamster', gridSize: 4,
+        words: ['Do', 'you', 'have', 'a', 'hamster?'],
+        sentence: 'Do you have a hamster?'
+      },
+      {
+        pair: 0, isDemo: true, role: 'answer', type: 'yes', pet: 'hamster', gridSize: 3,
+        words: ['Yes,', 'I', 'do.'],
+        sentence: 'Yes, I do.'
+      },
+      // Pair 1
+      {
+        pair: 1, role: 'question', type: 'question', pet: 'dog', gridSize: 4,
+        words: ['Do', 'you', 'have', 'a', 'dog?'],
+        sentence: 'Do you have a dog?'
+      },
+      {
+        pair: 1, role: 'answer', type: 'yes', pet: 'dog', gridSize: 3,
+        words: ['Yes,', 'I', 'do.'],
+        sentence: 'Yes, I do.'
+      },
+      // Pair 2
+      {
+        pair: 2, role: 'question', type: 'question', pet: 'cat', gridSize: 4,
+        words: ['Do', 'you', 'have', 'a', 'cat?'],
+        sentence: 'Do you have a cat?'
+      },
+      {
+        pair: 2, role: 'answer', type: 'no', pet: 'cat', altPet: 'fish', gridSize: 4,
+        words: ['No,', 'I', "don't.", 'I', 'have', 'a', 'fish.'],
+        sentence: "No, I don't. I have a fish."
+      },
+      // Pair 3
+      {
+        pair: 3, role: 'question', type: 'question', pet: 'bird', gridSize: 4,
+        words: ['Do', 'you', 'have', 'a', 'bird?'],
+        sentence: 'Do you have a bird?'
+      },
+      {
+        pair: 3, role: 'answer', type: 'yes', pet: 'bird', gridSize: 3,
+        words: ['Yes,', 'I', 'do.'],
+        sentence: 'Yes, I do.'
+      },
+      // Pair 4
+      {
+        pair: 4, role: 'question', type: 'question', pet: 'rabbit', gridSize: 4,
+        words: ['Do', 'you', 'have', 'a', 'rabbit?'],
+        sentence: 'Do you have a rabbit?'
+      },
+      {
+        pair: 4, role: 'answer', type: 'no', pet: 'rabbit', altPet: 'turtle', gridSize: 4,
+        words: ['No,', 'I', "don't.", 'I', 'have', 'a', 'turtle.'],
+        sentence: "No, I don't. I have a turtle."
+      },
+      // Pair 5
+      {
+        pair: 5, role: 'question', type: 'question', pet: 'turtle', gridSize: 4,
+        words: ['Do', 'you', 'have', 'a', 'turtle?'],
+        sentence: 'Do you have a turtle?'
+      },
+      {
+        pair: 5, role: 'answer', type: 'no', pet: 'turtle', altPet: 'dog', gridSize: 4,
+        words: ['No,', 'I', "don't.", 'I', 'have', 'a', 'dog.'],
+        sentence: "No, I don't. I have a dog."
+      },
+      // Pair 6
+      {
+        pair: 6, role: 'question', type: 'question', pet: 'fish', gridSize: 4,
+        words: ['Do', 'you', 'have', 'a', 'fish?'],
+        sentence: 'Do you have a fish?'
+      },
+      {
+        pair: 6, role: 'answer', type: 'yes', pet: 'fish', gridSize: 3,
+        words: ['Yes,', 'I', 'do.'],
+        sentence: 'Yes, I do.'
+      }
+    ];
+
+    const TOTAL_PAIRS = ROUNDS.length / 2;
+
+    const STARTER_DECOYS = ['Do', 'Yes,', 'No,', 'I', 'You', 'Can'];
+    const ENDING_DECOYS = ['hamster?', 'dog?', 'cat?', 'bird?', 'fish.', 'turtle.', 'do.', "don't."];
+    const GENERAL_DECOYS = ['you', 'have', 'a', 'I', 'do', "don't", 'is', 'my', 'pet', 'hamster', 'cat', 'dog', 'bird', 'fish', 'turtle', 'rabbit', 'Yes,', 'No,'];
+
+    /**
+     * 3. APPLICATION STATE
+     */
+    const state = {
+      viewMode: 'split',          // 'split' | 'smartboard' | 'ipad'
+      isStudentOnlyURL: false,    // True when joined via ?room=CODE
+      roomCode: 'DOG4',
+      firebaseUrl: '',            // Live Firebase Realtime Database URL
+      syncStatus: 'local',        // 'connecting' | 'live' | 'local'
+      roundIndex: 0,
+      mazeSeed: 1,
+      validationMode: 'exit',     // 'exit' (Check at Exit) | 'instant' (Instant Check)
+      eyesUpLocked: false,        // Locks student iPads during Smartboard review
+      gridSize: 4,
+      gridWords: [],
+      solutionPath: [],
+
+      // Student state
+      studentPath: [0],
+      studentSubmitted: false,
+      wrongTileIndex: null,
+      nudgeMessage: '',
+      speedBadges: [false, false, false],
+
+      // Remote synced students list (from Firebase)
+      remoteStudents: [],
+
+      // Teacher Check Answer state (zero-spoiler interactive reveal)
+      checkOpen: false,
+      teacherPath: [0]
+    };
+
+    /**
+     * 4. MAZE GENERATOR (Exact-Fit Neutral START -> EXIT Path + Smart Decoys)
+     */
+    function getNeighbors(index, size) {
+      const r = Math.floor(index / size);
+      const c = index % size;
+      const list = [];
+      if (r > 0) list.push((r - 1) * size + c);
+      if (r < size - 1) list.push((r + 1) * size + c);
+      if (c > 0) list.push(r * size + (c - 1));
+      if (c < size - 1) list.push(r * size + (c + 1));
+      return list;
+    }
+
+    function isAdjacent(a, b, size) {
+      return getNeighbors(a, size).includes(b);
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function findRandomPath(size, targetLength) {
+      const start = 0;
+      const end = size * size - 1;
+
+      function dfs(current, path, visited) {
+        if (path.length === targetLength) {
+          return current === end ? path : null;
+        }
+        const remaining = targetLength - path.length;
+        const r = Math.floor(current / size);
+        const c = current % size;
+        const distToEnd = (size - 1 - r) + (size - 1 - c);
+
+        if (distToEnd > remaining) return null;
+        if (current === end && path.length < targetLength) return null;
+
+        const neighbors = shuffleArray(getNeighbors(current, size));
+        for (const next of neighbors) {
+          if (visited.has(next)) continue;
+          if (next === end && path.length + 1 !== targetLength) continue;
+
+          visited.add(next);
+          path.push(next);
+          const result = dfs(next, path, visited);
+          if (result) return result;
+          path.pop();
+          visited.delete(next);
+        }
+        return null;
+      }
+
+      const visited = new Set([start]);
+      return dfs(start, [start], visited);
+    }
+
+    function pickDecoy(pool, avoidWord) {
+      const filtered = pool.filter(w => w.toLowerCase() !== (avoidWord || '').toLowerCase());
+      const source = filtered.length > 0 ? filtered : pool;
+      return source[Math.floor(Math.random() * source.length)];
+    }
+
+    function generateMazeForRound(round) {
+      const size = round.gridSize;
+      const totalCells = size * size;
+      const targetLength = round.words.length + 2;
+
+      let path = findRandomPath(size, targetLength);
+      if (!path) {
+        path = size === 3
+          ? [0, 1, 2, 5, 8]
+          : (targetLength === 7 ? [0, 1, 2, 3, 7, 11, 15] : [0, 1, 5, 4, 8, 9, 10, 11, 15]);
+      }
+
+      const gridWords = new Array(totalCells).fill('');
+      gridWords[0] = 'START';
+      gridWords[totalCells - 1] = 'EXIT';
+
+      for (let i = 0; i < round.words.length; i++) {
+        gridWords[path[i + 1]] = round.words[i];
+      }
+
+      const firstWord = round.words[0];
+      const lastWord = round.words[round.words.length - 1];
+      const startNeighbors = getNeighbors(0, size);
+      const endNeighbors = getNeighbors(totalCells - 1, size);
+
+      for (let idx = 0; idx < totalCells; idx++) {
+        if (gridWords[idx] !== '') continue;
+        if (startNeighbors.includes(idx)) {
+          gridWords[idx] = pickDecoy(STARTER_DECOYS, firstWord);
+        } else if (endNeighbors.includes(idx)) {
+          gridWords[idx] = pickDecoy(ENDING_DECOYS, lastWord);
+        } else {
+          gridWords[idx] = pickDecoy(GENERAL_DECOYS, '');
+        }
+      }
+
+      state.gridSize = size;
+      state.solutionPath = path;
+      state.gridWords = gridWords;
+      state.mazeSeed = Date.now();
+    }
+
+    /**
+     * 5. FIREBASE CLASSROOM PACING & QR SYNC
+     */
+    function broadcastRoomState() {
+      if (state.isStudentOnlyURL || state.syncStatus !== 'live' || !window.FirebaseSync) return;
+      window.FirebaseSync.publishRoomState(state.roomCode, {
+        roundIndex: state.roundIndex,
+        mazeSeed: state.mazeSeed,
+        gridSize: state.gridSize,
+        gridWords: state.gridWords,
+        solutionPath: state.solutionPath,
+        validationMode: state.validationMode,
+        eyesUpLocked: state.eyesUpLocked
+      });
+    }
+
+    function connectStudentToRoom(roomCode) {
+      if (!window.FirebaseSync || state.syncStatus !== 'live') return;
+      // Check in as connected
+      window.FirebaseSync.updateStudentStatus(roomCode, state.roundIndex, state.mazeSeed, state.studentSubmitted);
+
+      // Listen for teacher pacing updates
+      window.FirebaseSync.subscribeToRoom(roomCode, (remote) => {
+        if (!remote) return;
+        const mazeChanged = remote.roundIndex !== state.roundIndex || remote.mazeSeed !== state.mazeSeed;
+
+        state.roundIndex = typeof remote.roundIndex === 'number' ? remote.roundIndex : state.roundIndex;
+        state.mazeSeed = remote.mazeSeed || state.mazeSeed;
+        state.validationMode = remote.validationMode || 'exit';
+        state.eyesUpLocked = !!remote.eyesUpLocked;
+
+        if (Array.isArray(remote.gridWords) && Array.isArray(remote.solutionPath)) {
+          state.gridSize = remote.gridSize || ROUNDS[state.roundIndex].gridSize;
+          state.gridWords = remote.gridWords;
+          state.solutionPath = remote.solutionPath;
+        }
+
+        if (mazeChanged) {
+          state.studentPath = [0];
+          state.studentSubmitted = false;
+          state.wrongTileIndex = null;
+          state.nudgeMessage = '';
+          state.speedBadges = [false, false, false];
+          closeReadAloudModal();
+          window.FirebaseSync.updateStudentStatus(roomCode, state.roundIndex, state.mazeSeed, false);
+        }
+
+        renderStudentIpad();
+      });
+    }
+
+    function toggleEyesUpLock() {
+      state.eyesUpLocked = !state.eyesUpLocked;
+      broadcastRoomState();
+      renderAll();
+    }
+
+    function getBaseJoinUrl() {
+      const input = document.getElementById('qr-base-url');
+      const custom = input ? input.value.trim() : '';
+      if (custom) return custom.split('?')[0];
+      const current = window.location.href.split('?')[0];
+      if (current.startsWith('http')) return current;
+      return 'https://ghesao40-commits.github.io/pet-maze/';
+    }
+
+    function getFullJoinUrl() {
+      const base = getBaseJoinUrl();
+      let url = `${base}?room=${encodeURIComponent(state.roomCode)}`;
+      if (state.firebaseUrl) {
+        url += `&db=${encodeURIComponent(state.firebaseUrl)}`;
+      }
+      return url;
+    }
+
+    function updateFirebaseModalStatus() {
+      const statusEl = document.getElementById('qr-fb-status');
+      if (!statusEl) return;
+      if (state.syncStatus === 'live' && state.firebaseUrl) {
+        statusEl.textContent = '🟢 Live Sync Connected! The QR code now auto-syncs student iPads.';
+        statusEl.className = 'text-[11px] font-extrabold text-emerald-700';
+      } else if (state.firebaseUrl) {
+        statusEl.textContent = '⚠️ Could not connect. Check that your URL starts with https://';
+        statusEl.className = 'text-[11px] font-extrabold text-rose-600';
+      } else {
+        statusEl.textContent = 'Paste your Firebase link & click Connect. The QR code will auto-sync iPads!';
+        statusEl.className = 'text-[11px] font-extrabold text-amber-700';
+      }
+    }
+
+    async function connectFirebase(url) {
+      const cleanUrl = (url || '').trim().replace(/\/+$/, '');
+      state.firebaseUrl = cleanUrl;
+      state.syncStatus = cleanUrl ? 'connecting' : 'local';
+      renderAll();
+
+      if (!window.FirebaseSync) return false;
+
+      const res = await window.FirebaseSync.init(cleanUrl);
+      state.syncStatus = res.connected ? 'live' : 'local';
+
+      if (res.connected) {
+        if (state.isStudentOnlyURL) {
+          connectStudentToRoom(state.roomCode);
+        } else {
+          broadcastRoomState();
+          window.FirebaseSync.subscribeToStudents(state.roomCode, (list) => {
+            state.remoteStudents = list;
+            renderSmartboard();
+          });
+        }
+      }
+
+      updateFirebaseModalStatus();
+      refreshQRCode();
+      renderAll();
+      return res.connected;
+    }
+
+    async function saveAndConnectFirebaseUrl() {
+      const input = document.getElementById('qr-firebase-url');
+      const rawUrl = input ? input.value.trim().replace(/\/+$/, '') : '';
+      try {
+        if (rawUrl) {
+          localStorage.setItem('pet_maze_fb_url', rawUrl);
+        } else {
+          localStorage.removeItem('pet_maze_fb_url');
+        }
+      } catch (e) {}
+      await connectFirebase(rawUrl);
+    }
+
+    function refreshQRCode() {
+      const container = document.getElementById('qr-code-container');
+      const codeDisplay = document.getElementById('qr-room-code-display');
+      if (codeDisplay) codeDisplay.textContent = state.roomCode;
+      if (!container) return;
+
+      container.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(container, {
+          text: getFullJoinUrl(),
+          width: 176,
+          height: 176,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.L
+        });
+      }
+    }
+
+    function generateNewRoomCode() {
+      const prefixes = ['DOG', 'CAT', 'PET', 'FSH', 'BRD', 'RBT', 'TRT', 'HMS'];
+      const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const digit = Math.floor(Math.random() * 9) + 1;
+      state.roomCode = `${prefix}${digit}`;
+      state.remoteStudents = [];
+      refreshQRCode();
+      if (state.syncStatus === 'live' && window.FirebaseSync) {
+        broadcastRoomState();
+        window.FirebaseSync.subscribeToStudents(state.roomCode, (list) => {
+          state.remoteStudents = list;
+          renderSmartboard();
+        });
+      }
+      renderAll();
+    }
+
+    function copyJoinLink() {
+      const url = getFullJoinUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      const toast = document.getElementById('qr-copy-toast');
+      if (toast) {
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 2400);
+      }
+    }
+
+    function openJoinModal() {
+      const input = document.getElementById('join-code-input');
+      if (input) input.value = state.roomCode;
+      const modal = document.getElementById('join-room-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeJoinModal() {
+      const modal = document.getElementById('join-room-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitManualRoomJoin() {
+      const input = document.getElementById('join-code-input');
+      const code = (input ? input.value : '').trim().toUpperCase();
+      if (!code) return;
+      state.roomCode = code;
+      closeJoinModal();
+      if (state.syncStatus === 'live') {
+        connectStudentToRoom(code);
+      }
+      renderAll();
+    }
+
+    /**
+     * 6. ROUND & VIEW MANAGEMENT
+     */
+    function loadRound(index) {
+      state.roundIndex = Math.max(0, Math.min(ROUNDS.length - 1, index));
+      const round = ROUNDS[state.roundIndex];
+
+      generateMazeForRound(round);
+
+      state.studentPath = [0];
+      state.studentSubmitted = false;
+      state.wrongTileIndex = null;
+      state.nudgeMessage = '';
+      state.speedBadges = [false, false, false];
+
+      state.checkOpen = false;
+      state.eyesUpLocked = false;
+      state.teacherPath = [0];
+
+      closeReadAloudModal();
+      broadcastRoomState();
+      renderAll();
+    }
+
+    function reshuffleMaze() {
+      const round = ROUNDS[state.roundIndex];
+      generateMazeForRound(round);
+      state.studentPath = [0];
+      state.studentSubmitted = false;
+      state.wrongTileIndex = null;
+      state.nudgeMessage = '';
+      state.teacherPath = [0];
+      closeReadAloudModal();
+      broadcastRoomState();
+      renderAll();
+    }
+
+    function prevRound() {
+      if (state.roundIndex > 0) {
+        loadRound(state.roundIndex - 1);
+      }
+    }
+
+    function nextRound() {
+      if (state.roundIndex < ROUNDS.length - 1) {
+        loadRound(state.roundIndex + 1);
+      } else {
+        openFinishModal();
+      }
+    }
+
+    function restartWholeGame() {
+      closeFinishModal();
+      loadRound(0);
+    }
+
+    function setValidationMode(mode) {
+      state.validationMode = mode;
+      state.wrongTileIndex = null;
+      state.nudgeMessage = '';
+      broadcastRoomState();
+      renderAll();
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const mainStage = document.getElementById('main-stage');
+      const sbPanel = document.getElementById('panel-smartboard');
+      const ipadPanel = document.getElementById('panel-ipad');
+
+      const btnSplit = document.getElementById('btn-view-split');
+      const btnSb = document.getElementById('btn-view-smartboard');
+      const btnIpad = document.getElementById('btn-view-ipad');
+
+      const activeCls = 'btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all bg-indigo-500 text-white shadow';
+      const inactiveCls = 'btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all text-slate-300 hover:text-white';
+
+      if (btnSplit) btnSplit.className = mode === 'split' ? activeCls : inactiveCls;
+      if (btnSb) btnSb.className = mode === 'smartboard' ? activeCls : inactiveCls;
+      if (btnIpad) btnIpad.className = mode === 'ipad' ? activeCls : inactiveCls;
+
+      if (mode === 'split') {
+        mainStage.className = 'flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start';
+        sbPanel.className = 'lg:col-span-7 bg-white rounded-3xl shadow-xl border-2 border-slate-200 overflow-hidden flex flex-col';
+        ipadPanel.className = 'lg:col-span-5 w-full max-w-md mx-auto';
+      } else if (mode === 'smartboard') {
+        mainStage.className = 'flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 gap-6 items-start';
+        sbPanel.className = 'bg-white rounded-3xl shadow-xl border-2 border-slate-200 overflow-hidden flex flex-col';
+        ipadPanel.className = 'hidden';
+      } else {
+        mainStage.className = 'flex-1 max-w-lg w-full mx-auto p-4 sm:p-6 grid grid-cols-1 gap-6 items-start';
+        sbPanel.className = 'hidden';
+        ipadPanel.className = 'w-full max-w-md mx-auto';
+      }
+    }
+
+    /**
+     * 7. VISUAL PROMPT BUILDER (Color-Coded, Icon-Only, No Text Clutter)
+     */
+    function buildPromptVisualHTML(round, isLarge) {
+      const pet = PETS[round.pet];
+      const emojiSize = isLarge ? 'text-6xl sm:text-7xl' : 'text-4xl';
+      const badgeSize = isLarge ? 'text-2xl sm:text-3xl px-4 py-2' : 'text-lg px-3 py-1';
+
+      if (round.type === 'question') {
+        return `
+          <span class="${emojiSize} drop-shadow-sm">${pet.emoji}</span>
+          <span class="font-display font-bold ${badgeSize} rounded-2xl bg-blue-600 text-white shadow-md">❓</span>
+        `;
+      }
+
+      if (round.type === 'yes') {
+        return `
+          <span class="${emojiSize} drop-shadow-sm">${pet.emoji}</span>
+          <span class="font-display font-bold ${badgeSize} rounded-2xl bg-emerald-600 text-white shadow-md">👍</span>
+        `;
+      }
+
+      const alt = PETS[round.altPet];
+      return `
+        <div class="flex items-center gap-2 opacity-75">
+          <span class="${emojiSize} grayscale-[30%]">${pet.emoji}</span>
+          <span class="font-display font-bold ${isLarge ? 'text-2xl' : 'text-base'} text-orange-600">❌</span>
+        </div>
+        <span class="font-display font-bold ${isLarge ? 'text-2xl' : 'text-lg'} text-orange-500">➡️</span>
+        <div class="flex items-center gap-2 bg-white/80 px-3 py-1.5 rounded-2xl border-2 border-orange-300 shadow-sm">
+          <span class="${emojiSize}">${alt.emoji}</span>
+          <span class="font-display font-bold ${isLarge ? 'text-2xl' : 'text-base'} text-emerald-600">✅</span>
+        </div>
+      `;
+    }
+
+    /**
+     * 8. RENDERING: SMARTBOARD & STUDENT IPAD
+     */
+    function renderAll() {
+      renderSmartboard();
+      renderStudentIpad();
+    }
+
+    function renderSmartboard() {
+      const round = ROUNDS[state.roundIndex];
+      const theme = THEMES[round.type];
+      const roleLabel = round.isDemo
+        ? (round.role === 'question' ? '🌟 Demo Question' : '🌟 Demo Answer')
+        : (round.role === 'question' ? `Question ${round.pair}` : `Answer ${round.pair}`);
+
+      // Header badges
+      document.getElementById('sb-round-badge').textContent = roleLabel;
+      document.getElementById('sb-room-code').textContent = state.roomCode;
+
+      const sbPairPill = document.getElementById('sb-pair-pill');
+      if (round.isDemo) {
+        sbPairPill.textContent = '🌟 DEMO';
+        sbPairPill.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-200';
+      } else {
+        sbPairPill.textContent = `Q${round.pair} → A${round.pair}`;
+        sbPairPill.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-indigo-200';
+      }
+
+      // Live Sync Status Pill
+      const syncDot = document.getElementById('sb-sync-dot');
+      const syncLabel = document.getElementById('sb-sync-label');
+      if (state.syncStatus === 'live') {
+        syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        syncLabel.textContent = 'Live Sync';
+      } else if (state.syncStatus === 'connecting') {
+        syncDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        syncLabel.textContent = 'Connecting...';
+      } else {
+        syncDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        syncLabel.textContent = 'Local Preview';
+      }
+
+      // Eyes Up Lock Toggle Button
+      const btnEyes = document.getElementById('btn-eyes-up');
+      const lblEyes = document.getElementById('btn-eyes-up-label');
+      if (state.eyesUpLocked) {
+        btnEyes.className = 'btn-tactile bg-amber-400 hover:bg-amber-300 border border-amber-300 text-slate-950 text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow';
+        lblEyes.textContent = 'iPads Locked';
+      } else {
+        btnEyes.className = 'btn-tactile bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-slate-200';
+        lblEyes.textContent = 'Eyes Up';
+      }
+
+      // Live Finished Counter (Combines remote Firebase iPads + local Split Preview iPad)
+      const finishedPill = document.getElementById('sb-finished-pill');
+      const finishedDot = document.getElementById('sb-finished-dot');
+      const finishedCount = document.getElementById('sb-finished-count');
+
+      let totalStudents = 0;
+      let doneStudents = 0;
+
+      if (state.remoteStudents.length > 0) {
+        totalStudents = state.remoteStudents.length;
+        doneStudents = state.remoteStudents.filter(
+          s => s.roundIndex === state.roundIndex && s.mazeSeed === state.mazeSeed && s.finished
+        ).length;
+      } else {
+        totalStudents = 1;
+        doneStudents = state.studentSubmitted ? 1 : 0;
+      }
+
+      if (totalStudents > 0 && doneStudents === totalStudents) {
+        finishedPill.className = 'bg-emerald-600 border border-emerald-400 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 animate-pop';
+        finishedDot.className = 'w-2 h-2 rounded-full bg-white';
+        finishedCount.textContent = `${doneStudents} / ${totalStudents} Finished 🎉`;
+      } else {
+        finishedPill.className = 'bg-slate-800 border border-slate-700 text-xs font-extrabold px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors';
+        finishedDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        finishedCount.textContent = `${doneStudents} / ${totalStudents} Finished`;
+      }
+
+      // Prompt Card
+      const card = document.getElementById('sb-prompt-card');
+      card.className = `rounded-3xl p-5 sm:p-6 border-2 transition-colors flex flex-col items-center text-center gap-3 ${theme.cardBg}`;
+
+      const qRecap = document.getElementById('sb-q-recap');
+      if (round.role === 'answer' && state.roundIndex > 0) {
+        const qRound = ROUNDS[state.roundIndex - 1];
+        qRecap.classList.remove('hidden');
+        qRecap.classList.add('inline-flex');
+        const qPrefix = round.isDemo ? 'Demo Q' : `Q${round.pair}`;
+        document.getElementById('sb-q-recap-text').textContent = `${qPrefix}: "${qRound.sentence}"`;
+      } else {
+        qRecap.classList.add('hidden');
+        qRecap.classList.remove('inline-flex');
+      }
+
+      document.getElementById('sb-prompt-visual').innerHTML = buildPromptVisualHTML(round, true);
+      document.getElementById('sb-prompt-subtitle').textContent = round.isDemo
+        ? `🌟 Practice Together! ${theme.subtitle}`
+        : theme.subtitle;
+
+      // Validation Mode Buttons
+      const activeModeCls = 'btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all bg-indigo-600 text-white shadow-sm';
+      const inactiveModeCls = 'btn-tactile px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all bg-white text-slate-600 hover:bg-slate-100 border border-slate-200';
+      document.getElementById('btn-mode-exit').className = state.validationMode === 'exit' ? activeModeCls : inactiveModeCls;
+      document.getElementById('btn-mode-instant').className = state.validationMode === 'instant' ? activeModeCls : inactiveModeCls;
+
+      // Audio Row Layout
+      const audioRow = document.getElementById('sb-audio-row');
+      const btnPlayQA = document.getElementById('btn-play-qa');
+      if (round.role === 'answer') {
+        audioRow.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2.5';
+        btnPlayQA.classList.remove('hidden');
+        btnPlayQA.classList.add('flex');
+      } else {
+        audioRow.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2.5';
+        btnPlayQA.classList.add('hidden');
+        btnPlayQA.classList.remove('flex');
+      }
+
+      document.getElementById('btn-check-label').textContent = state.checkOpen ? 'Hide Maze' : 'Check Answer';
+
+      // Prev / Smart Next Buttons
+      document.getElementById('btn-prev-round').disabled = state.roundIndex === 0;
+      const nextLabel = document.getElementById('btn-next-label');
+      if (state.roundIndex === ROUNDS.length - 1) {
+        nextLabel.textContent = 'Finish Game 🏆';
+      } else if (round.isDemo && round.role === 'question') {
+        nextLabel.textContent = 'Go to Demo Answer';
+      } else if (round.isDemo && round.role === 'answer') {
+        nextLabel.textContent = 'Start Question 1';
+      } else if (round.role === 'question') {
+        nextLabel.textContent = `Go to Answer ${round.pair}`;
+      } else {
+        nextLabel.textContent = `Next: Question ${round.pair + 1}`;
+      }
+
+      // Grouped Pair Progress Dots
+      const dotsEl = document.getElementById('sb-progress-dots');
+      let dotsHTML = '';
+      for (let p = 0; p < TOTAL_PAIRS; p++) {
+        const qIdx = p * 2;
+        const aIdx = p * 2 + 1;
+        const isDemoPair = ROUNDS[qIdx].isDemo;
+        const pairNum = ROUNDS[qIdx].pair;
+        const qActive = state.roundIndex === qIdx;
+        const aActive = state.roundIndex === aIdx;
+        const qDone = state.roundIndex > qIdx;
+        const aDone = state.roundIndex > aIdx;
+
+        if (isDemoPair) {
+          dotsHTML += `
+            <div class="flex items-center gap-1 bg-amber-100 px-2 py-1 rounded-full border border-amber-300">
+              <span class="text-[10px] font-black uppercase text-amber-800 mr-0.5">Demo</span>
+              <button onclick="loadRound(${qIdx})" title="Demo Question"
+                class="w-3 h-3 rounded-full transition-all ${qActive ? 'bg-amber-500 scale-125 ring-2 ring-amber-300' : qDone ? 'bg-amber-400' : 'bg-amber-200'}"></button>
+              <button onclick="loadRound(${aIdx})" title="Demo Answer"
+                class="w-3 h-3 rounded-full transition-all ${aActive ? 'bg-emerald-500 scale-125 ring-2 ring-emerald-200' : aDone ? 'bg-emerald-400' : 'bg-amber-200'}"></button>
+            </div>
+          `;
+        } else {
+          dotsHTML += `
+            <div class="flex items-center gap-1 bg-slate-100 px-1.5 py-1 rounded-full border border-slate-200">
+              <button onclick="loadRound(${qIdx})" title="Question ${pairNum}"
+                class="w-3 h-3 rounded-full transition-all ${qActive ? 'bg-blue-600 scale-125 ring-2 ring-blue-200' : qDone ? 'bg-blue-400' : 'bg-slate-300'}"></button>
+              <button onclick="loadRound(${aIdx})" title="Answer ${pairNum}"
+                class="w-3 h-3 rounded-full transition-all ${aActive ? 'bg-emerald-500 scale-125 ring-2 ring-emerald-200' : aDone ? 'bg-emerald-400' : 'bg-slate-300'}"></button>
+            </div>
+          `;
+        }
+      }
+      dotsEl.innerHTML = dotsHTML;
+
+      renderSmartboardCheckArea();
+    }
+
+    function renderSmartboardCheckArea() {
+      const checkArea = document.getElementById('sb-check-area');
+      if (!state.checkOpen) {
+        checkArea.classList.add('hidden');
+        checkArea.classList.remove('flex');
+        return;
+      }
+
+      checkArea.classList.remove('hidden');
+      checkArea.classList.add('flex');
+
+      const round = ROUNDS[state.roundIndex];
+      const theme = THEMES[round.type];
+      const petEmoji = PETS[round.pet].emoji;
+      const size = state.gridSize;
+      const totalCells = size * size;
+
+      const stripEl = document.getElementById('sb-check-sentence');
+      const revealedWords = [];
+      for (let i = 1; i < state.teacherPath.length; i++) {
+        const cellIdx = state.teacherPath[i];
+        if (cellIdx !== totalCells - 1) {
+          revealedWords.push(state.gridWords[cellIdx]);
+        }
+      }
+
+      if (revealedWords.length === 0) {
+        stripEl.innerHTML = `<span class="text-sm font-bold text-slate-400">Tap the first word next to 🚪 START as your class reads it...</span>`;
+      } else {
+        const isComplete = state.teacherPath[state.teacherPath.length - 1] === totalCells - 1;
+        stripEl.innerHTML = revealedWords.map((w, idx) => `
+          <span class="karaoke-active font-display font-bold text-lg sm:text-xl px-3 py-1 rounded-xl ${idx === revealedWords.length - 1 ? theme.badgeBg + ' shadow' : 'bg-slate-100 text-slate-800 border border-slate-200'}">
+            ${w}
+          </span>
+        `).join('') + (isComplete ? `<span class="text-2xl ml-1 animate-pop">🎉</span>` : '');
+      }
+
+      const gridEl = document.getElementById('sb-maze-grid');
+      gridEl.className = `grid ${size === 3 ? 'grid-cols-3 max-w-xs' : 'grid-cols-4 max-w-md'} gap-2 sm:gap-2.5 mx-auto w-full`;
+
+      const currentHead = state.teacherPath[state.teacherPath.length - 1];
+      let html = '';
+
+      for (let idx = 0; idx < totalCells; idx++) {
+        const word = state.gridWords[idx];
+        const pathPos = state.teacherPath.indexOf(idx);
+        const isVisited = pathPos !== -1;
+        const isHead = idx === currentHead;
+        const isStart = idx === 0;
+        const isExit = idx === totalCells - 1;
+
+        let tileCls = 'btn-tactile relative aspect-square rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center p-1.5 text-center select-none ';
+
+        if (isStart) {
+          tileCls += 'bg-slate-800 text-white border-slate-950';
+        } else if (isExit) {
+          tileCls += isVisited
+            ? 'bg-emerald-500 text-white border-emerald-700 shadow-md'
+            : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300';
+        } else if (isVisited) {
+          tileCls += `${theme.tileDone} shadow-md`;
+        } else {
+          tileCls += 'bg-white hover:bg-indigo-50 text-slate-800 border-slate-300';
+        }
+
+        let inner = '';
+        if (isStart) {
+          inner = `
+            <span class="text-xl sm:text-2xl leading-none">${isHead ? petEmoji : '🚪'}</span>
+            <span class="text-[10px] font-black uppercase tracking-wider mt-1 opacity-90">START</span>
+          `;
+        } else if (isExit) {
+          inner = `
+            <span class="text-xl sm:text-2xl leading-none">${isHead ? petEmoji : '🏁'}</span>
+            <span class="text-[10px] font-black uppercase tracking-wider mt-1">EXIT</span>
+          `;
+        } else {
+          inner = `
+            ${isVisited ? `<span class="absolute top-1 left-1.5 text-[10px] font-black opacity-80">${pathPos}</span>` : ''}
+            ${isHead ? `<span class="text-lg leading-none mb-0.5">${petEmoji}</span>` : ''}
+            <span class="font-display font-bold ${size === 3 ? 'text-lg sm:text-xl' : 'text-sm sm:text-base'} leading-tight break-words">${word}</span>
+          `;
+        }
+
+        html += `<button id="sb-tile-${idx}" onclick="handleTeacherTileTap(${idx})" class="${tileCls}">${inner}</button>`;
+      }
+
+      gridEl.innerHTML = html;
+    }
+
+    function toggleSmartboardCheck() {
+      state.checkOpen = !state.checkOpen;
+      // Auto-lock student iPads ("Eyes Up!") when Teacher opens Check Answer
+      state.eyesUpLocked = state.checkOpen;
+      if (state.checkOpen) {
+        state.teacherPath = [0];
+      }
+      broadcastRoomState();
+      renderAll();
+    }
+
+    function resetSmartboardCheck() {
+      state.teacherPath = [0];
+      renderSmartboardCheckArea();
+    }
+
+    function revealSmartboardAll() {
+      state.teacherPath = [...state.solutionPath];
+      renderSmartboardCheckArea();
+    }
+
+    function handleTeacherTileTap(idx) {
+      const nextStepIdx = state.teacherPath.length;
+      if (nextStepIdx >= state.solutionPath.length) return;
+
+      const expectedCell = state.solutionPath[nextStepIdx];
+      if (idx === expectedCell) {
+        state.teacherPath.push(idx);
+        renderSmartboardCheckArea();
+      } else {
+        const tileEl = document.getElementById(`sb-tile-${idx}`);
+        if (tileEl) {
+          tileEl.classList.remove('animate-shake');
+          void tileEl.offsetWidth;
+          tileEl.classList.add('animate-shake');
+        }
+      }
+    }
+
+    /**
+     * 9. RENDERING & INTERACTION: STUDENT IPAD
+     */
+    function renderStudentIpad() {
+      const round = ROUNDS[state.roundIndex];
+      const theme = THEMES[round.type];
+      const petEmoji = PETS[round.pet].emoji;
+      const roleLabel = round.isDemo
+        ? (round.role === 'question' ? '🌟 Demo Question' : '🌟 Demo Answer')
+        : (round.role === 'question' ? `Question ${round.pair}` : `Answer ${round.pair}`);
+
+      document.getElementById('ipad-round-badge').textContent = roleLabel;
+      document.getElementById('ipad-room-code').textContent = state.roomCode;
+
+      const ipadSyncDot = document.getElementById('ipad-sync-dot');
+      if (ipadSyncDot) {
+        ipadSyncDot.className = state.syncStatus === 'live'
+          ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse'
+          : 'w-2 h-2 rounded-full bg-amber-400';
+      }
+
+      const ipadPairPill = document.getElementById('ipad-pair-pill');
+      if (round.isDemo) {
+        ipadPairPill.textContent = '🌟 DEMO';
+        ipadPairPill.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+      } else {
+        ipadPairPill.textContent = `Q${round.pair} → A${round.pair}`;
+        ipadPairPill.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200';
+      }
+
+      // Eyes Up Auto-Lock Overlay
+      const eyesOverlay = document.getElementById('ipad-eyes-up-overlay');
+      if (state.eyesUpLocked) {
+        eyesOverlay.classList.remove('hidden');
+        eyesOverlay.classList.add('flex');
+      } else {
+        eyesOverlay.classList.add('hidden');
+        eyesOverlay.classList.remove('flex');
+      }
+
+      const card = document.getElementById('ipad-prompt-card');
+      card.className = `rounded-2xl p-3 border-2 flex flex-col items-center gap-1.5 transition-colors ${theme.cardBg}`;
+
+      const qRecap = document.getElementById('ipad-q-recap');
+      if (round.role === 'answer' && state.roundIndex > 0) {
+        const qRound = ROUNDS[state.roundIndex - 1];
+        qRecap.classList.remove('hidden');
+        qRecap.classList.add('inline-flex');
+        document.getElementById('ipad-q-recap-text').textContent = qRound.sentence;
+      } else {
+        qRecap.classList.add('hidden');
+        qRecap.classList.remove('inline-flex');
+      }
+
+      document.getElementById('ipad-prompt-visual').innerHTML = buildPromptVisualHTML(round, false);
+
+      const nudgeBanner = document.getElementById('ipad-nudge-banner');
+      if (state.nudgeMessage && !state.studentSubmitted) {
+        nudgeBanner.classList.remove('hidden');
+        document.getElementById('ipad-nudge-text').textContent = state.nudgeMessage;
+      } else {
+        nudgeBanner.classList.add('hidden');
+      }
+
+      const playView = document.getElementById('ipad-play-view');
+      const waitView = document.getElementById('ipad-waiting-view');
+
+      if (state.studentSubmitted) {
+        playView.classList.add('hidden');
+        playView.classList.remove('flex');
+        waitView.classList.remove('hidden');
+        waitView.classList.add('flex');
+        document.getElementById('ipad-waiting-sentence').textContent = round.sentence;
+        renderSpeedBadges();
+        return;
+      }
+
+      waitView.classList.add('hidden');
+      waitView.classList.remove('flex');
+      playView.classList.remove('hidden');
+      playView.classList.add('flex');
+
+      const size = state.gridSize;
+      const totalCells = size * size;
+      const gridEl = document.getElementById('ipad-maze-grid');
+      gridEl.className = `grid ${size === 3 ? 'grid-cols-3 max-w-[270px] mx-auto w-full' : 'grid-cols-4 w-full'} gap-2 my-auto`;
+
+      const currentHead = state.studentPath[state.studentPath.length - 1];
+      let html = '';
+
+      for (let idx = 0; idx < totalCells; idx++) {
+        const word = state.gridWords[idx];
+        const pathPos = state.studentPath.indexOf(idx);
+        const isVisited = pathPos !== -1;
+        const isHead = idx === currentHead;
+        const isStart = idx === 0;
+        const isExit = idx === totalCells - 1;
+        const isWrong = idx === state.wrongTileIndex;
+
+        let tileCls = 'btn-tactile relative aspect-square rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center p-1 text-center select-none ';
+
+        if (isStart) {
+          tileCls += 'bg-slate-800 text-white border-slate-950';
+        } else if (isWrong) {
+          tileCls += 'bg-orange-500 text-white border-orange-700 ring-4 ring-orange-200 animate-shake';
+        } else if (isExit) {
+          tileCls += isVisited
+            ? 'bg-emerald-500 text-white border-emerald-700'
+            : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300';
+        } else if (isVisited) {
+          tileCls += state.validationMode === 'exit'
+            ? 'bg-indigo-600 text-white border-indigo-800 shadow-sm'
+            : `${theme.tileDone} shadow-sm`;
+        } else {
+          tileCls += 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300';
+        }
+
+        let inner = '';
+        if (isStart) {
+          inner = `
+            <span class="text-xl leading-none">${isHead ? petEmoji : '🚪'}</span>
+            <span class="text-[9px] font-black uppercase tracking-wider mt-1 opacity-90">START</span>
+          `;
+        } else if (isExit) {
+          inner = `
+            <span class="text-xl leading-none">${isHead ? petEmoji : '🏁'}</span>
+            <span class="text-[9px] font-black uppercase tracking-wider mt-1">EXIT</span>
+          `;
+        } else {
+          inner = `
+            ${isVisited ? `<span class="absolute top-1 left-1.5 text-[10px] font-black opacity-80">${pathPos}</span>` : ''}
+            ${isHead ? `<span class="text-base leading-none mb-0.5">${petEmoji}</span>` : ''}
+            <span class="font-display font-bold ${size === 3 ? 'text-base' : 'text-xs sm:text-sm'} leading-tight break-words">${word}</span>
+          `;
+        }
+
+        html += `<button id="ipad-tile-${idx}" onclick="handleStudentTileTap(${idx})" class="${tileCls}">${inner}</button>`;
+      }
+
+      gridEl.innerHTML = html;
+    }
+
+    function handleStudentTileTap(idx) {
+      if (state.studentSubmitted || state.eyesUpLocked) return;
+
+      const size = state.gridSize;
+      const totalCells = size * size;
+      const head = state.studentPath[state.studentPath.length - 1];
+
+      state.wrongTileIndex = null;
+      state.nudgeMessage = '';
+
+      if (idx === head && state.studentPath.length > 1) {
+        state.studentPath.pop();
+        renderStudentIpad();
+        return;
+      }
+
+      if (!isAdjacent(head, idx, size) || state.studentPath.includes(idx)) {
+        shakeIpadTile(idx);
+        return;
+      }
+
+      if (state.validationMode === 'instant') {
+        const expectedCell = state.solutionPath[state.studentPath.length];
+        if (idx === expectedCell) {
+          state.studentPath.push(idx);
+          renderStudentIpad();
+          if (idx === totalCells - 1) {
+            openReadAloudModal();
+          }
+        } else {
+          shakeIpadTile(idx);
+        }
+      } else {
+        if (idx === totalCells - 1) {
+          const round = ROUNDS[state.roundIndex];
+          const tappedWords = state.studentPath.slice(1).map(c => state.gridWords[c]);
+
+          let firstMismatchIdx = -1;
+          const maxLen = Math.max(tappedWords.length, round.words.length);
+          for (let i = 0; i < maxLen; i++) {
+            if (tappedWords[i] !== round.words[i]) {
+              firstMismatchIdx = i;
+              break;
+            }
+          }
+
+          if (firstMismatchIdx === -1 && tappedWords.length === round.words.length) {
+            state.studentPath.push(idx);
+            renderStudentIpad();
+            openReadAloudModal();
+          } else {
+            if (firstMismatchIdx < tappedWords.length) {
+              state.wrongTileIndex = state.studentPath[firstMismatchIdx + 1];
+              state.nudgeMessage = `Oops! Check "${tappedWords[firstMismatchIdx]}" — tap your last tile to go back or Restart.`;
+            } else {
+              state.nudgeMessage = 'Almost! Your sentence is missing a word before 🏁 EXIT.';
+            }
+            renderStudentIpad();
+          }
+        } else {
+          state.studentPath.push(idx);
+          renderStudentIpad();
+        }
+      }
+    }
+
+    function shakeIpadTile(idx) {
+      const tile = document.getElementById(`ipad-tile-${idx}`);
+      if (tile) {
+        tile.classList.remove('animate-shake');
+        void tile.offsetWidth;
+        tile.classList.add('animate-shake');
+      }
+    }
+
+    function restartStudentMaze() {
+      state.studentPath = [0];
+      state.wrongTileIndex = null;
+      state.nudgeMessage = '';
+      renderStudentIpad();
+    }
+
+    /**
+     * 10. READ ALOUD GATE & WAITING SPEAKING MISSION
+     */
+    function openReadAloudModal() {
+      const round = ROUNDS[state.roundIndex];
+      document.getElementById('modal-sentence-text').textContent = round.sentence;
+
+      const qaRecap = document.getElementById('modal-qa-recap');
+      if (round.role === 'answer' && state.roundIndex > 0) {
+        const qRound = ROUNDS[state.roundIndex - 1];
+        qaRecap.classList.remove('hidden');
+        document.getElementById('modal-qa-recap-text').textContent = `"${qRound.sentence}"`;
+      } else {
+        qaRecap.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('read-aloud-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReadAloudModal() {
+      const modal = document.getElementById('read-aloud-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmStudentReadAloud() {
+      closeReadAloudModal();
+      state.studentSubmitted = true;
+      if (state.syncStatus === 'live' && window.FirebaseSync) {
+        window.FirebaseSync.updateStudentStatus(state.roomCode, state.roundIndex, state.mazeSeed, true);
+      }
+      renderAll();
+    }
+
+    function toggleSpeedBadge(idx) {
+      state.speedBadges[idx] = !state.speedBadges[idx];
+      renderSpeedBadges();
+    }
+
+    function renderSpeedBadges() {
+      for (let i = 0; i < 3; i++) {
+        const btn = document.getElementById(`speed-btn-${i}`);
+        if (!btn) continue;
+        if (state.speedBadges[i]) {
+          btn.className = 'btn-tactile bg-emerald-100 border-2 border-emerald-400 rounded-2xl p-2.5 flex flex-col items-center gap-1 transition-all shadow-sm scale-105';
+        } else {
+          btn.className = 'btn-tactile bg-white border-2 border-slate-200 rounded-2xl p-2.5 flex flex-col items-center gap-1 transition-all';
+        }
+      }
+    }
+
+    /**
+     * 11. SPEECH SYNTHESIS (TEACHER SMARTBOARD AUDIO)
+     */
+    function speakText(text, rate = 0.95, onEnd = null) {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-US';
+        utter.rate = rate;
+        if (onEnd) utter.onend = onEnd;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        console.warn('Speech synthesis unavailable:', e);
+      }
+    }
+
+    function speakCurrentSentence(rate) {
+      const round = ROUNDS[state.roundIndex];
+      speakText(round.sentence, rate);
+    }
+
+    function speakQAPair() {
+      const round = ROUNDS[state.roundIndex];
+      if (round.role !== 'answer' || state.roundIndex === 0) return;
+      const qRound = ROUNDS[state.roundIndex - 1];
+      speakText(qRound.sentence, 0.95, () => {
+        setTimeout(() => speakText(round.sentence, 0.95), 350);
+      });
+    }
+
+    /**
+     * 12. MODALS (QR & FINISH)
+     */
+    function openQRModal() {
+      const baseInput = document.getElementById('qr-base-url');
+      if (baseInput && !baseInput.value) {
+        baseInput.value = getBaseJoinUrl();
+      }
+      const fbInput = document.getElementById('qr-firebase-url');
+      if (fbInput) {
+        fbInput.value = state.firebaseUrl || '';
+      }
+      updateFirebaseModalStatus();
+      refreshQRCode();
+      const modal = document.getElementById('qr-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQRModal() {
+      const modal = document.getElementById('qr-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openFinishModal() {
+      const modal = document.getElementById('finish-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFinishModal() {
+      const modal = document.getElementById('finish-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * 13. INITIALIZE ON WINDOW LOAD
+     */
+    window.onload = async function () {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = (params.get('room') || '').trim().toUpperCase();
+      const dbParam = (params.get('db') || '').trim();
+
+      if (roomParam) {
+        state.isStudentOnlyURL = true;
+        state.roomCode = roomParam;
+        const topBar = document.getElementById('top-preview-bar');
+        if (topBar) topBar.classList.add('hidden');
+        setViewMode('ipad');
+      }
+
+      loadRound(0);
+
+      let savedDbUrl = dbParam;
+      if (!savedDbUrl) {
+        try {
+          savedDbUrl = localStorage.getItem('pet_maze_fb_url') || '';
+        } catch (e) {
+          savedDbUrl = '';
+        }
+      }
+
+      await connectFirebase(savedDbUrl);
+    };
+  </script>
+</body>
+</html>
